@@ -1,0 +1,87 @@
+#include "SpriteRenderer.h"
+#include <GLES3/gl3.h>
+#include <algorithm>
+
+SpriteRenderer::SpriteRenderer(std::shared_ptr<Shader> shader)
+    : shader_(shader) {
+    
+    // Size 1x1 centered at (0,0)
+    quadVertices_ = {
+        Vertex(Vector3{ 0.5f,  0.5f, 0.0f}, Vector2{0.0f, 0.0f}), // Top Right
+        Vertex(Vector3{-0.5f,  0.5f, 0.0f}, Vector2{1.0f, 0.0f}), // Top Left
+        Vertex(Vector3{-0.5f, -0.5f, 0.0f}, Vector2{1.0f, 1.0f}), // Bottom Left
+        Vertex(Vector3{ 0.5f, -0.5f, 0.0f}, Vector2{0.0f, 1.0f})  // Bottom Right
+    };
+    quadIndices_ = {
+        0, 1, 2, 0, 2, 3
+    };
+}
+
+void SpriteRenderer::multiplyMatrices(const float* a, const float* b, float* out) {
+    float temp[16];
+    for (int col = 0; col < 4; ++col) {
+        for (int row = 0; row < 4; ++row) {
+            float sum = 0.0f;
+            for (int k = 0; k < 4; ++k) {
+                sum += a[row + k * 4] * b[k + col * 4];
+            }
+            temp[row + col * 4] = sum;
+        }
+    }
+    std::copy(temp, temp + 16, out);
+}
+
+void SpriteRenderer::drawSprite(const std::shared_ptr<TextureAsset>& texture,
+                                float posX, float posY,
+                                float width, float height,
+                                const float* projectionMatrix) {
+    if (!texture) return;
+
+    // Create 4x4 Model matrix (column-major)
+    float modelMatrix[16] = {0.0f};
+    modelMatrix[0] = width;
+    modelMatrix[5] = height;
+    modelMatrix[10] = 1.0f;
+    modelMatrix[12] = posX;
+    modelMatrix[13] = posY;
+    modelMatrix[15] = 1.0f;
+
+    // MVP = projectionMatrix * modelMatrix
+    float mvpMatrix[16];
+    multiplyMatrices(projectionMatrix, modelMatrix, mvpMatrix);
+
+    shader_->setProjectionMatrix(mvpMatrix);
+
+    // Setup attributes
+    GLint posAttrib = shader_->getPositionAttrib();
+    glVertexAttribPointer(
+        posAttrib,
+        3,
+        GL_FLOAT,
+        GL_FALSE,
+        sizeof(Vertex),
+        quadVertices_.data()
+    );
+    glEnableVertexAttribArray(posAttrib);
+
+    GLint uvAttrib = shader_->getUvAttrib();
+    glVertexAttribPointer(
+        uvAttrib,
+        2,
+        GL_FLOAT,
+        GL_FALSE,
+        sizeof(Vertex),
+        ((uint8_t*)quadVertices_.data()) + sizeof(Vector3)
+    );
+    glEnableVertexAttribArray(uvAttrib);
+
+    // Texture binding
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture->getTextureID());
+
+    // Draw
+    glDrawElements(GL_TRIANGLES, quadIndices_.size(), GL_UNSIGNED_SHORT, quadIndices_.data());
+
+    glDisableVertexAttribArray(uvAttrib);
+    glDisableVertexAttribArray(posAttrib);
+}

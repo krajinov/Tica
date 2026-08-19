@@ -1,0 +1,59 @@
+#ifndef TICA_GAMEENGINE_H
+#define TICA_GAMEENGINE_H
+
+#include <EGL/egl.h>
+#include <memory>
+#include <vector>
+
+#include "GameState.h"
+#include "Player.h"
+#include "ObstacleGenerator.h"
+#include "ScoreManager.h"
+#include "TextureManager.h"
+#include "SpriteRenderer.h"
+#include "Shader.h"
+
+struct android_app;
+
+class GameEngine {
+public:
+    GameEngine(android_app* app);
+    ~GameEngine();
+
+    void handleInput();
+    void update(float deltaTime);
+    void render();
+
+    void onTouchDown();
+
+private:
+    void initGL();
+    void updateRenderArea();
+    void resetGame();
+
+    android_app* app_;
+    EGLDisplay display_;
+    EGLSurface surface_;
+    EGLContext context_;
+    EGLint width_;
+    EGLint height_;
+
+    bool shaderNeedsNewProjectionMatrix_;
+    float projectionMatrix_[16];
+
+    GameStateManager stateManager_;
+    Player player_;
+    ObstacleGenerator obstacleGenerator_;
+    ScoreManager scoreManager_;
+    
+    std::shared_ptr<Shader> shader_;
+    std::unique_ptr<TextureManager> textureManager_;
+    std::unique_ptr<SpriteRenderer> spriteRenderer_;
+
+    // Textures
+    std::shared_ptr<TextureAsset> birdTexture_;
+    std::shared_ptr<TextureAsset> pipeTexture_;
+    std::shared_ptr<TextureAsset> backgroundTexture_;
+};
+
+#endif // TICA_GAMEENGINE_H
