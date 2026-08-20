@@ -28,6 +28,7 @@ public:
 
 private:
     void initGL();
+    void triggerGameOver();
     void updateRenderArea();
     void resetGame();
 
@@ -38,10 +39,16 @@ private:
     EGLint width_;
     EGLint height_;
 
+    static constexpr float GAME_OVER_MIN_RESTART_DELAY = 0.6f;  // s
+    static constexpr float START_GRACE_DURATION = 0.6f;        // s
+
     bool shaderNeedsNewProjectionMatrix_;
     float projectionMatrix_[16];
 
     GameStateManager stateManager_;
+    float gameOverElapsed_ = 0.0f;  // Debounce window after a crash
+    float graceTimer_ = 0.0f;       // Start-up no-collision window
+    float gapSizeMultiplier_ = 1.0f; // Shrinks as the score climbs
     Player player_;
     ObstacleGenerator obstacleGenerator_;
     ScoreManager scoreManager_;

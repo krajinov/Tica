@@ -3,6 +3,8 @@
 #include <GLES3/gl3.h>
 #include <cassert>
 #include <algorithm>
+#include <cmath>
+#include <string>
 
 #include "AndroidOut.h"
 #include "Utility.h"
@@ -149,22 +151,39 @@ void GameEngine::resetGame() {
     player_.reset();
     obstacleGenerator_.reset();
     scoreManager_.reset();
+    gameOverElapsed_ = 0.0f;
+    graceTimer_ = START_GRACE_DURATION;
+    gapSizeMultiplier_ = 1.0f;
     stateManager_.setState(GameState::Menu);
-    JniBridge::updateScoreUI(app_, 0);
-    JniBridge::showMessageUI(app_, "Tap to Start!");
+    JniBridge::showMenuUI(app_, scoreManager_.getHighScore());
+}
+
+void GameEngine::triggerGameOver() {
+    stateManager_.setState(GameState::GameOver);
+    gameOverElapsed_ = 0.0f;
+    int score = scoreManager_.getCurrentScore();
+    int best = scoreManager_.getHighScore();
+    bool newRecord = score > 0 && score >= best;
+    JniBridge::showGameOverUI(app_, score, best, newRecord);
 }
 
 void GameEngine::onTouchDown() {
     if (stateManager_.isMenu()) {
         stateManager_.setState(GameState::Playing);
-        JniBridge::showMessageUI(app_, "");
+        obstacleGenerator_.reset();
+        player_.reset();
         player_.jump();
+        scoreManager_.reset();
+        gameOverElapsed_ = 0.0f;
+        graceTimer_ = START_GRACE_DURATION;
+        JniBridge::updateScoreUI(app_, 0);
     } else if (stateManager_.isPlaying()) {
         player_.jump();
     } else if (stateManager_.isGameOver()) {
-        resetGame();
-        stateManager_.setState(GameState::Playing);
-        JniBridge::showMessageUI(app_, "");
+        // Debounce: the same press that ended the run must not restart it.
+        if (gameOverElapsed_ >= GAME_OVER_MIN_RESTART_DELAY) {
+            resetGame();
+        }
     }
 }
 
@@ -185,49 +204,67 @@ void GameEngine::handleInput() {
         }
     }
     android_app_clear_motion_events(inputBuffer);
+
+    // Key events (e.g. BACK) are intentionally swallowed: Tica is tap-only and
+    // GameActivity already handles BACK to reveal the system bars.
     android_app_clear_key_events(inputBuffer);
 }
 
 void GameEngine::update(float deltaTime) {
     if (deltaTime > 0.05f) deltaTime = 0.05f;
 
-    if (stateManager_.isPlaying()) {
-        float aspect = (float)width_ / height_;
+    if (stateManager_.isGameOver()) {
+        gameOverElapsed_ += deltaTime;
+        return;
+    }
 
-        player_.update(deltaTime);
-        obstacleGenerator_.update(deltaTime, aspect);
+    if (stateManager_.isMenu()) {
+        return;
+    }
 
-        // Score check & Collision check
-        for (auto& obs : obstacleGenerator_.getObstacles()) {
-            // Check collision
-            if (CollisionDetector::checkCollision(player_, obs)) {
-                stateManager_.setState(GameState::GameOver);
-                JniBridge::showMessageUI(app_, "GAME OVER\nTap to restart");
-                break;
-            }
+    // Playing
+    if (graceTimer_ > 0.0f) {
+        graceTimer_ -= deltaTime;
+    }
 
-            // Check score
-            if (!obs.isPassed() && player_.getX() > obs.getX()) {
-                obs.setPassed();
-                scoreManager_.addScore(1);
-                JniBridge::updateScoreUI(app_, scoreManager_.getCurrentScore());
-                
-                int currentScore = scoreManager_.getCurrentScore();
-                if (currentScore > 0 && currentScore % 10 == 0) {
-                    JniBridge::showMessageUI(app_, "10 gates in a row!");
-                } else if (currentScore % 10 == 1) {
-                    JniBridge::showMessageUI(app_, "");
-                }
+    float aspect = (float)width_ / height_;
 
-                obstacleGenerator_.increaseDifficulty(1.0f);
-            }
+    player_.update(deltaTime);
+    obstacleGenerator_.update(deltaTime, aspect);
+    obstacleGenerator_.setGapMultiplier(gapSizeMultiplier_);
+
+    // Score check & Collision check
+    for (auto& obs : obstacleGenerator_.getObstacles()) {
+        // Check collision (skipped during the start-up grace window)
+        if (graceTimer_ <= 0.0f && CollisionDetector::checkCollision(player_, obs)) {
+            triggerGameOver();
+            return;
         }
 
-        // Check ground collision
-        if (CollisionDetector::checkGroundCollision(player_)) {
-            stateManager_.setState(GameState::GameOver);
-            JniBridge::showMessageUI(app_, "GAME OVER\nTap to restart");
+        // Check score
+        if (!obs.isPassed() && player_.getX() > obs.getX()) {
+            obs.setPassed();
+            scoreManager_.addScore(1);
+
+            int currentScore = scoreManager_.getCurrentScore();
+
+            // Throttle HUD updates instead of forcing a JNI call per gate.
+            if (currentScore % 5 == 0 || currentScore <= 4) {
+                JniBridge::updateScoreUI(app_, currentScore);
+            }
+
+            if (currentScore > 0 && currentScore % 10 == 0) {
+                JniBridge::showMessageUI(app_, (std::to_string(currentScore) + " gates!").c_str());
+            }
+
+            obstacleGenerator_.increaseDifficulty(1.0f);
+            gapSizeMultiplier_ = std::max(0.7f, 1.0f - currentScore * 0.005f);
         }
+    }
+
+    // Check ground collision
+    if (CollisionDetector::checkGroundCollision(player_)) {
+        triggerGameOver();
     }
 }
 
@@ -246,11 +283,17 @@ void GameEngine::render() {
         shaderNeedsNewProjectionMatrix_ = false;
     }
 
+    float hueShift = std::fmod(scoreManager_.getCurrentScore() * 0.0042f, 1.0f);
+    glClearColor(
+        0.53f + (1.0f - 0.53f) * hueShift,
+        0.81f + (1.0f - 0.81f) * hueShift,
+        0.92f + (1.0f - 0.92f) * hueShift,
+        1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
-
     float aspect = (float)width_ / height_;
 
     // 1. Draw Background (stretched)
+    spriteRenderer_->setRotation(0.0f);
     spriteRenderer_->drawSprite(backgroundTexture_, 0.0f, 0.0f, 4.0f * aspect, 4.0f, projectionMatrix_);
 
     // 2. Draw Obstacles
@@ -266,8 +309,11 @@ void GameEngine::render() {
         spriteRenderer_->drawSprite(pipeTexture_, obs.getX(), bottomY, obs.getWidth(), bottomHeight, projectionMatrix_);
     }
 
-    // 3. Draw Player
+    // 3. Draw Player (tilted by vertical velocity)
+    float birdTilt = std::clamp(player_.getVelY() * 0.15f, -0.45f, 1.1f) - 0.25f;
+    spriteRenderer_->setRotation(birdTilt);
     spriteRenderer_->drawSprite(birdTexture_, player_.getX(), player_.getY(), player_.getWidth(), player_.getHeight(), projectionMatrix_);
+    spriteRenderer_->setRotation(0.0f);
 
     // Swap buffers
     auto swapResult = eglSwapBuffers(display_, surface_);

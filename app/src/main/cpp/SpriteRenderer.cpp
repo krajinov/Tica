@@ -1,6 +1,7 @@
 #include "SpriteRenderer.h"
 #include <GLES3/gl3.h>
 #include <algorithm>
+#include <cmath>
 
 SpriteRenderer::SpriteRenderer(std::shared_ptr<Shader> shader)
     : shader_(shader) {
@@ -15,6 +16,10 @@ SpriteRenderer::SpriteRenderer(std::shared_ptr<Shader> shader)
     quadIndices_ = {
         0, 1, 2, 0, 2, 3
     };
+}
+
+void SpriteRenderer::setRotation(float radians) {
+    rotation_ = radians;
 }
 
 void SpriteRenderer::multiplyMatrices(const float* a, const float* b, float* out) {
@@ -37,14 +42,16 @@ void SpriteRenderer::drawSprite(const std::shared_ptr<TextureAsset>& texture,
                                 const float* projectionMatrix) {
     if (!texture) return;
 
-    // Create 4x4 Model matrix (column-major)
-    float modelMatrix[16] = {0.0f};
-    modelMatrix[0] = width;
-    modelMatrix[5] = height;
-    modelMatrix[10] = 1.0f;
-    modelMatrix[12] = posX;
-    modelMatrix[13] = posY;
-    modelMatrix[15] = 1.0f;
+    // Column-major model matrix: T * R * S, so rotation happens around the
+    // sprite center at (posX, posY).
+    const float cosR = std::cos(rotation_);
+    const float sinR = std::sin(rotation_);
+    float modelMatrix[16] = {
+        width * cosR,    width * sinR,  0.0f, 0.0f,
+        -height * sinR, height * cosR, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        posX, posY, 0.0f, 1.0f
+    };
 
     // MVP = projectionMatrix * modelMatrix
     float mvpMatrix[16];

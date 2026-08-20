@@ -105,3 +105,45 @@ void JniBridge::showMessageUI(android_app* app, const char* message) {
         app->activity->vm->DetachCurrentThread();
     }
 }
+
+void JniBridge::showGameOverUI(android_app* app, int score, int best, bool newRecord) {
+    bool needDetach = false;
+    JNIEnv* env = getJniEnv(app, needDetach);
+    if (!env) return;
+
+    jobject activityObj = app->activity->javaGameActivity;
+    jclass activityClass = env->GetObjectClass(activityObj);
+    jmethodID showGameOverMethod = env->GetMethodID(activityClass, "showGameOverUI", "(IIZ)V");
+
+    if (showGameOverMethod) {
+        env->CallVoidMethod(activityObj, showGameOverMethod, score, best, (jboolean)newRecord);
+    } else {
+        aout << "Method showGameOverUI not found" << std::endl;
+    }
+
+    env->DeleteLocalRef(activityClass);
+    if (needDetach) {
+        app->activity->vm->DetachCurrentThread();
+    }
+}
+
+void JniBridge::showMenuUI(android_app* app, int best) {
+    bool needDetach = false;
+    JNIEnv* env = getJniEnv(app, needDetach);
+    if (!env) return;
+
+    jobject activityObj = app->activity->javaGameActivity;
+    jclass activityClass = env->GetObjectClass(activityObj);
+    jmethodID showMenuMethod = env->GetMethodID(activityClass, "showMenuUI", "(I)V");
+
+    if (showMenuMethod) {
+        env->CallVoidMethod(activityObj, showMenuMethod, best);
+    } else {
+        aout << "Method showMenuUI not found" << std::endl;
+    }
+
+    env->DeleteLocalRef(activityClass);
+    if (needDetach) {
+        app->activity->vm->DetachCurrentThread();
+    }
+}

@@ -18,6 +18,7 @@ public:
     float getY() const { return posY_; }
     float getWidth() const { return width_; }
     float getHeight() const { return height_; }
+    float getVelY() const { return velY_; }
 
     AABB getBoundingBox() const;
 

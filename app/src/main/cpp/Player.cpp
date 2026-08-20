@@ -30,10 +30,13 @@ void Player::update(float deltaTime) {
 }
 
 AABB Player::getBoundingBox() const {
+    // Forgiving hitbox: 15% smaller than the sprite so grazes feel fair.
+    const float w = width_ * 0.85f;
+    const float h = height_ * 0.85f;
     return AABB{
-        posX_ - width_ / 2.0f,
-        posY_ - height_ / 2.0f,
-        posX_ + width_ / 2.0f,
-        posY_ + height_ / 2.0f
+        posX_ - w / 2.0f,
+        posY_ - h / 2.0f,
+        posX_ + w / 2.0f,
+        posY_ + h / 2.0f
     };
 }

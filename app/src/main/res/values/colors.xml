@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="purple_200">#FFBB86FC</color>
-  <color name="purple_500">#FF6200EE</color>
-  <color name="purple_700">#FF3700B3</color>
-  <color name="teal_200">#FF03DAC5</color>
-  <color name="teal_700">#FF018786</color>
   <color name="black">#FF000000</color>
   <color name="white">#FFFFFFFF</color>
+
+  <!-- Game palette -->
+  <color name="sky_blue">#FF87CEEB</color>
+  <color name="sky_blue_dark">#FF5BA8C8</color>
+  <color name="hud_white">#FFFFFFFF</color>
+  <color name="hud_shadow">#CC1A1A1A</color>
+  <color name="panel_bg">#F2FFF3D6</color>
+  <color name="panel_border">#408D6E63</color>
+  <color name="panel_text">#FF6D4C41</color>
+  <color name="panel_text_soft">#FF8D6E63</color>
+  <color name="badge_bg">#FFFFC107</color>
+  <color name="badge_text">#FF4E342E</color>
+
+  <!-- Semi-transparent scrim behind the game-over panel. -->
+  <color name="scrim">#66000000</color>
 </resources>
