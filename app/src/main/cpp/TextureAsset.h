@@ -1,5 +1,5 @@
-#ifndef ANDROIDGLINVESTIGATIONS_TEXTUREASSET_H
-#define ANDROIDGLINVESTIGATIONS_TEXTUREASSET_H
+#ifndef TICA_TEXTUREASSET_H
+#define TICA_TEXTUREASSET_H
 
 #include <memory>
 #include <android/asset_manager.h>
@@ -31,4 +31,4 @@ private:
     GLuint textureID_;
 };
 
-#endif //ANDROIDGLINVESTIGATIONS_TEXTUREASSET_H
+#endif //TICA_TEXTUREASSET_H

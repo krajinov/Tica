@@ -1,10 +1,9 @@
-#ifndef ANDROIDGLINVESTIGATIONS_SHADER_H
-#define ANDROIDGLINVESTIGATIONS_SHADER_H
+#ifndef TICA_SHADER_H
+#define TICA_SHADER_H
 
+#include <memory>
 #include <string>
 #include <GLES3/gl3.h>
-
-class Model;
 
 /*!
  * A class representing a simple shader program. It consists of vertex and fragment components. The
@@ -27,7 +26,7 @@ public:
      * @param projectionMatrixUniformName The name of your model/view/projection matrix uniform
      * @return a valid Shader on success, otherwise null.
      */
-    static Shader *loadShader(
+    static std::unique_ptr<Shader> loadShader(
             const std::string &vertexSource,
             const std::string &fragmentSource,
             const std::string &positionAttributeName,
@@ -41,21 +40,14 @@ public:
         }
     }
 
+    // Non-copyable (owns GL program resource).
+    Shader(const Shader&) = delete;
+    Shader& operator=(const Shader&) = delete;
+
     /*!
      * Prepares the shader for use, call this before executing any draw commands
      */
     void activate() const;
-
-    /*!
-     * Cleans up the shader after use, call this after executing any draw commands
-     */
-    void deactivate() const;
-
-    /*!
-     * Renders a single model
-     * @param model a model to render
-     */
-    void drawModel(const Model &model) const;
 
     /*!
      * Sets the model/view/projection matrix in the shader.
@@ -100,4 +92,4 @@ private:
     GLint projectionMatrix_;
 };
 
-#endif //ANDROIDGLINVESTIGATIONS_SHADER_H
+#endif //TICA_SHADER_H

@@ -14,4 +14,7 @@
   <string name="medal_gold">Zlatna medalja</string>
   <string name="medal_platinum">Platinasta medalja</string>
   <string name="gates_format">%1$d vratnica!</string>
+  <string name="on_fire">U vatri! 🔥</string>
+  <string name="unstoppable">Nezaustavljiv! ⚡</string>
+  <string name="legendary">Legendarno! 👑</string>
 </resources>

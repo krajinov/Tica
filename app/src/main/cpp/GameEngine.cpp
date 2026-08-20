@@ -32,8 +32,6 @@ void main() {
 }
 )fragment";
 
-#define SKY_BLUE 135 / 255.f, 206 / 255.f, 235 / 255.f, 1
-
 GameEngine::GameEngine(android_app* app)
     : app_(app),
       display_(EGL_NO_DISPLAY),
@@ -47,9 +45,9 @@ GameEngine::GameEngine(android_app* app)
     initGL();
 
     // Create shader
-    shader_ = std::shared_ptr<Shader>(Shader::loadShader(
+    shader_ = Shader::loadShader(
         vertexShaderSource, fragmentShaderSource, "inPosition", "inUV", "uProjection"
-    ));
+    );
     assert(shader_);
     shader_->activate();
 
@@ -127,7 +125,7 @@ void GameEngine::initGL() {
     width_ = -1;
     height_ = -1;
 
-    glClearColor(SKY_BLUE);
+    glClearColor(135.f / 255.f, 206.f / 255.f, 235.f / 255.f, 1.0f);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
@@ -290,7 +288,7 @@ void GameEngine::update(float deltaTime) {
                 JniBridge::showMessageUI(app_, (std::to_string(currentScore) + " gates!").c_str());
                 // Show milestone messages at 25, 50, 75, 100+ gates with variety
                 if (currentScore % 25 == 0) {
-                    JniBridge::showMilestoneUI(app_, std::to_string(currentScore).c_str());
+                    JniBridge::showMilestoneUI(app_, currentScore);
                 }
             }
 
@@ -308,8 +306,9 @@ void GameEngine::update(float deltaTime) {
 void GameEngine::render() {
     updateRenderArea();
 
+    const float aspect = (float)width_ / height_;
+
     if (shaderNeedsNewProjectionMatrix_) {
-        float aspect = (float)width_ / height_;
         Utility::buildOrthographicMatrix(
             projectionMatrix_,
             2.0f, // Half height
@@ -330,7 +329,6 @@ void GameEngine::render() {
         0.92f + (1.0f - 0.92f) * hueShift,
         1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
-    float aspect = (float)width_ / height_;
 
     // 1. Draw Background (stretched)
     spriteRenderer_->setRotation(0.0f);

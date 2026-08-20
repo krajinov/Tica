@@ -13,6 +13,7 @@ import android.view.WindowInsetsController
 import android.view.animation.AnimationUtils
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
+import androidx.annotation.Keep
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -35,19 +36,12 @@ object NativeBridge {
         System.loadLibrary("tica")
     }
 
-    /** Called once during Application onCreate to register this process context. */
-    @JvmStatic
-    fun initProcess(context: Context) {
-        nativeInitProcess(context.applicationContext)
-    }
-
     /** Request a game restart from the UI thread. */
     @JvmStatic
     fun restartGame() {
         nativeRestartGame()
     }
 
-    private external fun nativeInitProcess(context: Context)
     private external fun nativeRestartGame()
 }
 
@@ -66,7 +60,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
  */
 class MainActivity : GameActivity() {
 
-  private val HIGH_SCORE_KEY = intPreferencesKey("high_score")
+  private val highScoreKey = intPreferencesKey("high_score")
 
   // Cached view references (the native render thread never touches views directly).
   private lateinit var rootView: View
@@ -99,6 +93,13 @@ class MainActivity : GameActivity() {
 
   // ValueAnimator for the game-over count-up; cancelled when the panel hides.
   private var scoreCountAnimator: ValueAnimator? = null
+
+  // Cached animations to avoid re-parsing XML resources on every event.
+  private var scorePopAnimation: android.view.animation.Animation? = null
+  private var retryPressAnimation: android.view.animation.Animation? = null
+  private var badgePopAnimation: android.view.animation.Animation? = null
+  private var scoreCountUpAnimation: android.view.animation.Animation? = null
+  private var pulseAnimation: android.view.animation.Animation? = null
 
   // Milestone messages for variety
   private val milestoneMessages = listOf(
@@ -133,12 +134,6 @@ class MainActivity : GameActivity() {
         .start()
   }
 
-  companion object {
-    init {
-      System.loadLibrary("tica")
-    }
-  }
-
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
@@ -162,10 +157,16 @@ class MainActivity : GameActivity() {
     medalLabel = rootView.findViewById(R.id.medalLabel)
 
     // Retry button click listener
+    // Load animations once and reuse them.
+    scorePopAnimation = AnimationUtils.loadAnimation(this, R.anim.score_pop)
+    retryPressAnimation = AnimationUtils.loadAnimation(this, R.anim.retry_press)
+    badgePopAnimation = AnimationUtils.loadAnimation(this, R.anim.badge_pop)
+    scoreCountUpAnimation = AnimationUtils.loadAnimation(this, R.anim.score_count_up)
+    pulseAnimation = AnimationUtils.loadAnimation(this, R.anim.pulse)
+
     retryButton.setOnClickListener {
       performHapticFeedbackSafely()
-      retryButton.startAnimation(
-          AnimationUtils.loadAnimation(this, R.anim.retry_press))
+      retryButton.startAnimation(retryPressAnimation)
       hidePanel()
       NativeBridge.restartGame()
     }
@@ -199,12 +200,13 @@ class MainActivity : GameActivity() {
 
     // Cache the best score for the in-game HUD without blocking the UI thread.
     CoroutineScope(Dispatchers.Main).launch {
-      cachedBest = dataStore.data.map { it[HIGH_SCORE_KEY] ?: 0 }.first()
+      cachedBest = dataStore.data.map { it[highScoreKey] ?: 0 }.first()
     }
   }
 
   // ---- JNI surface implemented in C++ (JniBridge.cpp) ----
 
+  @Keep
   fun updateScoreUI(score: Int) {
     runOnUiThread {
       val clamped = minOf(score, 9999)
@@ -226,9 +228,7 @@ class MainActivity : GameActivity() {
       // Pop animation + tiny haptic tick only when the score actually changes.
       if (clamped != lastScore && clamped > 0) {
         scoreTextView.clearAnimation()
-        scoreTextView.startAnimation(
-            AnimationUtils.loadAnimation(this, R.anim.score_pop)
-        )
+        scorePopAnimation?.let { scoreTextView.startAnimation(it) }
         runCatching {
           rootView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
@@ -237,6 +237,7 @@ class MainActivity : GameActivity() {
     }
   }
 
+  @Keep
   fun showMessageUI(message: String) {
     runOnUiThread {
       toastTextView.text = message
@@ -254,6 +255,7 @@ class MainActivity : GameActivity() {
     }
   }
 
+  @Keep
   fun showGameOverUI(score: Int, best: Int, newRecord: Boolean) {
     runOnUiThread {
       // Animate score count-up from 0 to final score
@@ -294,9 +296,7 @@ class MainActivity : GameActivity() {
 
       if (newRecord) {
         newBestBadge.visibility = View.VISIBLE
-        newBestBadge.startAnimation(
-            AnimationUtils.loadAnimation(this, R.anim.badge_pop)
-        )
+        badgePopAnimation?.let { newBestBadge.startAnimation(it) }
       } else {
         newBestBadge.visibility = View.GONE
       }
@@ -322,6 +322,7 @@ class MainActivity : GameActivity() {
     }
   }
 
+  @Keep
   fun showMenuUI(best: Int) {
     runOnUiThread {
       menuBestTextView.text = getString(R.string.best_format, best)
@@ -345,18 +346,20 @@ class MainActivity : GameActivity() {
     }
   }
 
+  @Keep
   fun getHighScore(): Int {
     return runBlocking {
       dataStore.data.map { preferences ->
-        preferences[HIGH_SCORE_KEY] ?: 0
+        preferences[highScoreKey] ?: 0
       }.first()
     }
   }
 
+  @Keep
   fun saveHighScore(score: Int) {
     CoroutineScope(Dispatchers.IO).launch {
       dataStore.edit { preferences ->
-        preferences[HIGH_SCORE_KEY] = score
+        preferences[highScoreKey] = score
       }
       cachedBest = maxOf(cachedBest, score)
     }
@@ -430,8 +433,7 @@ class MainActivity : GameActivity() {
   private fun animateScoreCountUp(targetScore: Int) {
     scoreCountAnimator?.cancel()
     finalScoreTextView.clearAnimation()
-    finalScoreTextView.startAnimation(
-        AnimationUtils.loadAnimation(this, R.anim.score_count_up))
+    scoreCountUpAnimation?.let { finalScoreTextView.startAnimation(it) }
     if (targetScore <= 0) {
       finalScoreTextView.text = "0"
       return
@@ -450,6 +452,7 @@ class MainActivity : GameActivity() {
    * Shows a randomized milestone message (e.g., "On fire! 🔥") when the player
    * reaches certain gate counts. Messages are varied to keep long runs fresh.
    */
+  @Keep
   fun showMilestoneMessage(gates: Int) {
     // Show milestone at 10, 25, 50, 75, 100+ gates with variety
     if (gates % 25 == 0 && gates > 0) {
@@ -493,8 +496,6 @@ class MainActivity : GameActivity() {
   /** Starts the breathing alpha animation on the "tap to start" hint. */
   private fun startPulseHint() {
     tapToStartText.clearAnimation()
-    tapToStartText.startAnimation(
-        AnimationUtils.loadAnimation(this, R.anim.pulse)
-    )
+    tapToStartText.startAnimation(pulseAnimation)
   }
 }

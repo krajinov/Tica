@@ -1,5 +1,5 @@
-#ifndef ANDROIDGLINVESTIGATIONS_ANDROIDOUT_H
-#define ANDROIDGLINVESTIGATIONS_ANDROIDOUT_H
+#ifndef TICA_ANDROIDOUT_H
+#define TICA_ANDROIDOUT_H
 
 #include <android/log.h>
 #include <sstream>
@@ -35,4 +35,4 @@ private:
     const char* logTag_;
 };
 
-#endif //ANDROIDGLINVESTIGATIONS_ANDROIDOUT_H
+#endif //TICA_ANDROIDOUT_H
