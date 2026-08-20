@@ -159,12 +159,12 @@ void GameEngine::resetGame() {
 }
 
 void GameEngine::triggerGameOver() {
-    stateManager_.setState(GameState::GameOver);
-    gameOverElapsed_ = 0.0f;
-    int score = scoreManager_.getCurrentScore();
-    int best = scoreManager_.getHighScore();
-    bool newRecord = score > 0 && score >= best;
-    JniBridge::showGameOverUI(app_, score, best, newRecord);
+    // Start the death animation — bird falls before the UI panel appears.
+    stateManager_.setState(GameState::Dying);
+    dyingTimer_ = 0.0f;
+    dyingBirdY_ = player_.getY();
+    deathVelY_ = player_.getVelY() * 0.3f;  // Inherit some upward momentum
+    deathTilt_ = 0.0f;
 }
 
 void GameEngine::onTouchDown() {
@@ -185,6 +185,7 @@ void GameEngine::onTouchDown() {
             resetGame();
         }
     }
+    // Taps during Dying are intentionally ignored — the death animation must play out.
 }
 
 void GameEngine::handleInput() {
@@ -217,6 +218,31 @@ void GameEngine::update(float deltaTime) {
     if (JniBridge::isRestartRequested()) {
         JniBridge::setRestartRequested(false);
         resetGame();
+        return;
+    }
+
+    if (stateManager_.isDying()) {
+        dyingTimer_ += deltaTime;
+
+        // Apply gravity to the falling bird (no flap allowed during death).
+        constexpr float DEATH_GRAVITY = -12.0f;  // Heavier than normal for drama
+        deathVelY_ += DEATH_GRAVITY * deltaTime;
+        deathVelY_ = std::max(deathVelY_, -15.0f);  // Cap fall speed
+
+        dyingBirdY_ += deathVelY_ * deltaTime;
+
+        // Tilt bird nose-down over ~0.3 seconds
+        deathTilt_ = std::min(deathTilt_ + deltaTime * 2.5f, 1.57f);  // ~π/2
+
+        // Check if bird hit the ground or timeout reached
+        if (dyingBirdY_ <= -1.8f || dyingTimer_ >= 0.8f) {
+            stateManager_.setState(GameState::GameOver);
+            gameOverElapsed_ = 0.0f;
+            int score = scoreManager_.getCurrentScore();
+            int best = scoreManager_.getHighScore();
+            bool newRecord = score > 0 && score >= best;
+            JniBridge::showGameOverUI(app_, score, best, newRecord);
+        }
         return;
     }
 
@@ -269,7 +295,7 @@ void GameEngine::update(float deltaTime) {
             }
 
             obstacleGenerator_.increaseDifficulty(1.0f);
-            gapSizeMultiplier_ = std::max(0.7f, 1.0f - currentScore * 0.005f);
+            gapSizeMultiplier_ = std::max(0.82f, 1.0f - currentScore * 0.003f);
         }
     }
 
@@ -323,11 +349,19 @@ void GameEngine::render() {
         spriteRenderer_->drawSprite(pipeTexture_, obs.getX(), bottomY, obs.getWidth(), bottomHeight, projectionMatrix_);
     }
 
-    // 3. Draw Player (tilted by vertical velocity, facing right via scaleX=-1)
-    float birdTilt = std::clamp(player_.getVelY() * 0.15f, -0.45f, 1.1f) - 0.25f;
+    // Draw Player (tilted by vertical velocity, facing right via scaleX=-1)
+    // During Dying state, use the falling bird's Y from the death animation.
+    float birdX = player_.getX();
+    float birdY = stateManager_.isDying() ? dyingBirdY_ : player_.getY();
+    float birdTilt;
+    if (stateManager_.isDying()) {
+        birdTilt = deathTilt_;  // Use the death-animation tilt
+    } else {
+        birdTilt = std::clamp(player_.getVelY() * 0.15f, -0.45f, 1.1f) - 0.25f;
+    }
     spriteRenderer_->setRotation(birdTilt);
     spriteRenderer_->setScaleX(-1.0f);
-    spriteRenderer_->drawSprite(birdTexture_, player_.getX(), player_.getY(), player_.getWidth(), player_.getHeight(), projectionMatrix_);
+    spriteRenderer_->drawSprite(birdTexture_, birdX, birdY, player_.getWidth(), player_.getHeight(), projectionMatrix_);
     spriteRenderer_->setScaleX(1.0f);
     spriteRenderer_->setRotation(0.0f);
 

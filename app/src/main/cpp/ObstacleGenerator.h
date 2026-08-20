@@ -40,10 +40,10 @@ private:
     std::uniform_real_distribution<float> gapCenterStepDist_;
     std::uniform_real_distribution<float> gapSizeDist_;
 
-    static constexpr float BASE_SPEED = 1.6f;
+    static constexpr float BASE_SPEED = 1.35f;
     static constexpr float BASE_SPAWN_INTERVAL = 2.0f;
     static constexpr float OBSTACLE_WIDTH = 0.35f;
-    static constexpr float MIN_GAP_SIZE = 0.55f;
+    static constexpr float MIN_GAP_SIZE = 0.65f;
 };
 
 #endif // TICA_OBSTACLEGENERATOR_H

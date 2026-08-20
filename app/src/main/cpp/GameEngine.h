@@ -49,6 +49,12 @@ private:
     float gameOverElapsed_ = 0.0f;  // Debounce window after a crash
     float graceTimer_ = 0.0f;       // Start-up no-collision window
     float gapSizeMultiplier_ = 1.0f; // Shrinks as the score climbs
+
+    // Death animation state
+    float deathVelY_ = 0.0f;        // Bird's fall velocity during death anim
+    float dyingTimer_ = 0.0f;       // Time since death started
+    float deathTilt_ = 0.0f;        // Bird's rotation during fall (radians)
+    float dyingBirdY_ = 0.0f;       // Bird's Y position during death anim
     Player player_;
     ObstacleGenerator obstacleGenerator_;
     ScoreManager scoreManager_;
