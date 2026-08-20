@@ -25,6 +25,28 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
+/** Native bridge between Kotlin and C++ game engine. */
+object NativeBridge {
+    init {
+        System.loadLibrary("tica")
+    }
+
+    /** Called once during Application onCreate to register this process context. */
+    @JvmStatic
+    fun initProcess(context: Context) {
+        nativeInitProcess(context.applicationContext)
+    }
+
+    /** Request a game restart from the UI thread. */
+    @JvmStatic
+    fun restartGame() {
+        nativeRestartGame()
+    }
+
+    private external fun nativeInitProcess(context: Context)
+    private external fun nativeRestartGame()
+}
+
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "tica_settings")
 
 /**
@@ -54,12 +76,23 @@ class MainActivity : GameActivity() {
   private lateinit var finalScoreTextView: TextView
   private lateinit var finalBestTextView: TextView
   private lateinit var newBestBadge: View
+  private lateinit var retryButton: View
 
   // Tracked visibility state to keep layout passes to the absolute minimum.
   private var scoreVisible = false
   private var toastVisible = false
   private var panelVisible = false
   private var lastScore = -1
+
+  // Milestone messages for variety
+  private val milestoneMessages = listOf(
+    "On fire! 🔥",
+    "Unstoppable! ⚡",
+    "Legendary! 👑",
+    "Incredible! 🌟",
+    "Amazing! ✨",
+    "Fantastic! 🎯"
+  )
 
   private val hideToastRunnable = Runnable {
     toastTextView.animate().cancel()
@@ -96,6 +129,16 @@ class MainActivity : GameActivity() {
     finalScoreTextView = rootView.findViewById(R.id.finalScoreText)
     finalBestTextView = rootView.findViewById(R.id.finalBestText)
     newBestBadge = rootView.findViewById(R.id.newBestBadge)
+    retryButton = rootView.findViewById(R.id.retryButton)
+
+    // Retry button click listener
+    retryButton.setOnClickListener {
+      performHapticFeedbackSafely()
+      retryButton.startAnimation(
+          AnimationUtils.loadAnimation(this, R.anim.retry_press))
+      hidePanel()
+      NativeBridge.restartGame()
+    }
 
     // addContentView keeps the native surface below the overlay. The overlay must
     // not consume touches, so all of its children are plain non-clickable views.
@@ -171,7 +214,9 @@ class MainActivity : GameActivity() {
 
   fun showGameOverUI(score: Int, best: Int, newRecord: Boolean) {
     runOnUiThread {
-      finalScoreTextView.text = score.toString()
+      // Animate score count-up from 0 to final score
+      animateScoreCountUp(score)
+
       finalBestTextView.text = getString(R.string.best_format, maxOf(best, score))
 
       // Hide score HUD and any lingering toast.
@@ -309,6 +354,33 @@ class MainActivity : GameActivity() {
             menuContainer.alpha = 1f
           }
           .start()
+    }
+  }
+
+  /**
+   * Animates the final score from 0 to the target value over 800ms with a
+   * scale-in effect. Called when the game-over panel appears.
+   */
+  private fun animateScoreCountUp(targetScore: Int) {
+    finalScoreTextView.text = "0"
+    finalScoreTextView.clearAnimation()
+    finalScoreTextView.startAnimation(
+        AnimationUtils.loadAnimation(this, R.anim.score_count_up))
+    // Update text at the end of the animation
+    finalScoreTextView.postDelayed({
+      finalScoreTextView.text = targetScore.toString()
+    }, 800)
+  }
+
+  /**
+   * Shows a randomized milestone message (e.g., "On fire! 🔥") when the player
+   * reaches certain gate counts. Messages are varied to keep long runs fresh.
+   */
+  fun showMilestoneMessage(gates: Int) {
+    // Show milestone at 10, 25, 50, 75, 100+ gates with variety
+    if (gates % 25 == 0 && gates > 0) {
+      val messageIndex = (gates / 25 - 1) % milestoneMessages.size
+      showMessageUI(milestoneMessages[messageIndex])
     }
   }
 

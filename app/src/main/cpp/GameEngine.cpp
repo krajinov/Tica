@@ -213,6 +213,13 @@ void GameEngine::handleInput() {
 void GameEngine::update(float deltaTime) {
     if (deltaTime > 0.05f) deltaTime = 0.05f;
 
+    // Handle explicit restart from UI (Retry button) — higher priority than all other states.
+    if (JniBridge::isRestartRequested()) {
+        JniBridge::setRestartRequested(false);
+        resetGame();
+        return;
+    }
+
     if (stateManager_.isGameOver()) {
         gameOverElapsed_ += deltaTime;
         return;
@@ -255,6 +262,10 @@ void GameEngine::update(float deltaTime) {
 
             if (currentScore > 0 && currentScore % 10 == 0) {
                 JniBridge::showMessageUI(app_, (std::to_string(currentScore) + " gates!").c_str());
+                // Show milestone messages at 25, 50, 75, 100+ gates with variety
+                if (currentScore % 25 == 0) {
+                    JniBridge::showMilestoneUI(app_, std::to_string(currentScore).c_str());
+                }
             }
 
             obstacleGenerator_.increaseDifficulty(1.0f);
@@ -309,10 +320,12 @@ void GameEngine::render() {
         spriteRenderer_->drawSprite(pipeTexture_, obs.getX(), bottomY, obs.getWidth(), bottomHeight, projectionMatrix_);
     }
 
-    // 3. Draw Player (tilted by vertical velocity)
+    // 3. Draw Player (tilted by vertical velocity, facing right via scaleX=-1)
     float birdTilt = std::clamp(player_.getVelY() * 0.15f, -0.45f, 1.1f) - 0.25f;
     spriteRenderer_->setRotation(birdTilt);
+    spriteRenderer_->setScaleX(-1.0f);
     spriteRenderer_->drawSprite(birdTexture_, player_.getX(), player_.getY(), player_.getWidth(), player_.getHeight(), projectionMatrix_);
+    spriteRenderer_->setScaleX(1.0f);
     spriteRenderer_->setRotation(0.0f);
 
     // Swap buffers

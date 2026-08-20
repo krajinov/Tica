@@ -17,4 +17,10 @@
 
   <!-- Semi-transparent scrim behind the game-over panel. -->
   <color name="scrim">#66000000</color>
+
+  <!-- Button -->
+  <color name="button_bg">#FF6D4C41</color>
+  <color name="button_bg_pressed">#FF5A3E34</color>
+  <color name="button_text">#FFFFFFFF</color>
+  <color name="button_text_pressed">#FFE0E0E0</color>
 </resources>

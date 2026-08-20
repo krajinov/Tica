@@ -5,7 +5,8 @@
   <string name="menu_title">Tica</string>
   <string name="tap_to_start">Dodirni za početak</string>
   <string name="game_over">Kraj igre</string>
-  <string name="tap_to_restart">Dodirni za novu igru</string>
+  <string name="tap_to_continue">Dodirni za nastavak</string>
+  <string name="retry">Pokušaj ponovno</string>
   <string name="best_format">Najbolji rezultat: %1$d</string>
   <string name="new_best">Novi rekord!</string>
   <string name="gates_format">%1$d vratnica!</string>

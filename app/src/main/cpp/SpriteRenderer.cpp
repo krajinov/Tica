@@ -22,6 +22,10 @@ void SpriteRenderer::setRotation(float radians) {
     rotation_ = radians;
 }
 
+void SpriteRenderer::setScaleX(float scaleX) {
+    scaleX_ = scaleX;
+}
+
 void SpriteRenderer::multiplyMatrices(const float* a, const float* b, float* out) {
     float temp[16];
     for (int col = 0; col < 4; ++col) {
@@ -43,11 +47,14 @@ void SpriteRenderer::drawSprite(const std::shared_ptr<TextureAsset>& texture,
     if (!texture) return;
 
     // Column-major model matrix: T * R * S, so rotation happens around the
-    // sprite center at (posX, posY).
+    // sprite center at (posX, posY). scaleX_ mirrors the sprite horizontally
+    // when negative (e.g., bird facing right from left side of screen).
+    // NOTE: scaleX_ must scale BOTH basis terms of the rotated X axis, otherwise
+    // mirroring + rotation produces a shear that flattens the sprite at ±45°.
     const float cosR = std::cos(rotation_);
     const float sinR = std::sin(rotation_);
     float modelMatrix[16] = {
-        width * cosR,    width * sinR,  0.0f, 0.0f,
+        scaleX_ * width * cosR, scaleX_ * width * sinR, 0.0f, 0.0f,
         -height * sinR, height * cosR, 0.0f, 0.0f,
         0.0f, 0.0f, 1.0f, 0.0f,
         posX, posY, 0.0f, 1.0f

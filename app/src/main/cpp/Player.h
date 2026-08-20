@@ -29,9 +29,12 @@ private:
     float width_;
     float height_;
 
-    static constexpr float GRAVITY = -11.0f;
-    static constexpr float JUMP_FORCE = 4.8f;
-    static constexpr float MAX_FALL_SPEED = -12.0f;
+    // Tuned for a gentle, readable arc in a 4-unit-tall world:
+    // flap apex ≈ 1.04 units, time-to-peak ≈ 0.49s, terminal fall capped so
+    // long drops stay controllable.
+    static constexpr float GRAVITY = -8.5f;
+    static constexpr float JUMP_FORCE = 4.2f;
+    static constexpr float MAX_FALL_SPEED = -9.0f;
 };
 
 #endif // TICA_PLAYER_H

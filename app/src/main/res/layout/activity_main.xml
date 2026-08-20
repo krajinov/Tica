@@ -161,8 +161,24 @@
         android:layout_marginTop="@dimen/restart_hint_top_margin"
         android:fontFamily="sans-serif-condensed-medium"
         android:letterSpacing="0.03"
-        android:text="@string/tap_to_restart"
+        android:text="@string/tap_to_continue"
         android:textColor="@color/panel_text_soft"
         android:textSize="@dimen/best_text_size" />
+
+    <Button
+        android:id="@+id/retryButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/retry_button_margin_top"
+        android:background="@drawable/bg_button"
+        android:fontFamily="sans-serif-black"
+        android:letterSpacing="0.04"
+        android:minHeight="@dimen/button_min_height"
+        android:minWidth="@dimen/button_min_width"
+        android:paddingHorizontal="@dimen/button_padding_horizontal"
+        android:paddingVertical="@dimen/button_padding_vertical"
+        android:text="@string/retry"
+        android:textColor="@drawable/bg_button_text"
+        android:textSize="@dimen/button_text_size" />
   </LinearLayout>
 </FrameLayout>
