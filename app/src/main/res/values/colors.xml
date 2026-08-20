@@ -1,10 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="purple_200">#FFBB86FC</color>
-  <color name="purple_500">#FF6200EE</color>
-  <color name="purple_700">#FF3700B3</color>
-  <color name="teal_200">#FF03DAC5</color>
-  <color name="teal_700">#FF018786</color>
   <color name="black">#FF000000</color>
   <color name="white">#FFFFFFFF</color>
+
+  <!-- Game palette -->
+  <color name="sky_blue">#FF87CEEB</color>
+  <color name="sky_blue_dark">#FF5BA8C8</color>
+  <color name="hud_white">#FFFFFFFF</color>
+  <color name="hud_shadow">#CC1A1A1A</color>
+  <color name="panel_bg">#F2FFF3D6</color>
+  <color name="panel_border">#408D6E63</color>
+  <color name="panel_text">#FF6D4C41</color>
+  <color name="panel_text_soft">#FF8D6E63</color>
+  <color name="badge_bg">#FFFFC107</color>
+  <color name="badge_text">#FF4E342E</color>
+
+  <!-- Semi-transparent scrim behind the game-over panel. -->
+  <color name="scrim">#66000000</color>
+
+  <!-- Medal tiers (bronze 10 / silver 25 / gold 50 / platinum 100 gates). -->
+  <color name="medal_bronze">#FFCD7F32</color>
+  <color name="medal_silver">#FFBFC5CE</color>
+  <color name="medal_gold">#FFFFC107</color>
+  <color name="medal_platinum">#FFD6EAF0</color>
+
+  <!-- Button -->
+  <color name="button_bg">#FF6D4C41</color>
+  <color name="button_bg_pressed">#FF5A3E34</color>
+  <color name="button_text">#FFFFFFFF</color>
+  <color name="button_text_pressed">#FFE0E0E0</color>
 </resources>

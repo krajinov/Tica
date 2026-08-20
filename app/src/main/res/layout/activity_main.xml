@@ -1,0 +1,231 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/uiRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+  <TextView
+      android:id="@+id/scoreText"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="top|center_horizontal"
+      android:layout_marginTop="@dimen/hud_top_margin"
+      android:fontFamily="sans-serif-black"
+      android:letterSpacing="0.04"
+      android:shadowColor="@color/hud_shadow"
+      android:shadowDx="0"
+      android:shadowDy="3"
+      android:shadowRadius="6"
+      android:textColor="@color/hud_white"
+      android:textSize="@dimen/score_text_size"
+      android:visibility="gone"
+      tools:text="0" />
+
+  <!-- Persistent best score, top-right during a run. -->
+  <TextView
+      android:id="@+id/bestHudText"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="top|end"
+      android:layout_marginTop="@dimen/hud_best_top_margin"
+      android:layout_marginEnd="@dimen/hud_best_margin_end"
+      android:fontFamily="sans-serif-medium"
+      android:letterSpacing="0.03"
+      android:shadowColor="@color/hud_shadow"
+      android:shadowDx="0"
+      android:shadowDy="2"
+      android:shadowRadius="4"
+      android:textColor="@color/hud_white"
+      android:textSize="@dimen/hud_best_text_size"
+      android:visibility="gone"
+      tools:text="Best: 12" />
+
+  <TextView
+      android:id="@+id/toastText"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="top|center_horizontal"
+      android:layout_marginTop="@dimen/toast_top_margin"
+      android:fontFamily="sans-serif-condensed-medium"
+      android:shadowColor="@color/hud_shadow"
+      android:shadowDx="0"
+      android:shadowDy="2"
+      android:shadowRadius="4"
+      android:textColor="@color/hud_white"
+      android:textSize="@dimen/toast_text_size"
+      android:visibility="gone" />
+
+  <LinearLayout
+      android:id="@+id/menuContainer"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:gravity="center"
+      android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/titleText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-black"
+        android:letterSpacing="0.08"
+        android:shadowColor="@color/hud_shadow"
+        android:shadowDx="0"
+        android:shadowDy="4"
+        android:shadowRadius="8"
+        android:text="@string/menu_title"
+        android:textColor="@color/hud_white"
+        android:textSize="@dimen/title_text_size" />
+
+    <TextView
+        android:id="@+id/menuBestText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/menu_best_margin_top"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.03"
+        android:shadowColor="@color/hud_shadow"
+        android:shadowDx="0"
+        android:shadowDy="2"
+        android:shadowRadius="4"
+        android:textColor="@color/hud_white"
+        android:textSize="@dimen/best_text_size" />
+
+    <TextView
+        android:id="@+id/tapToStartText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/menu_hint_margin_top"
+        android:fontFamily="sans-serif-condensed-medium"
+        android:letterSpacing="0.06"
+        android:shadowColor="@color/hud_shadow"
+        android:shadowDx="0"
+        android:shadowDy="2"
+        android:shadowRadius="4"
+        android:text="@string/tap_to_start"
+        android:textColor="@color/hud_white"
+        android:textSize="@dimen/hint_text_size" />
+  </LinearLayout>
+
+  <!-- Dim scrim drawn under the game-over panel. Fades in/out with the panel. -->
+  <View
+      android:id="@+id/scrim"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:background="@color/scrim"
+      android:clickable="false"
+      android:focusable="false"
+      android:visibility="gone" />
+
+  <LinearLayout
+      android:id="@+id/gameOverContainer"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center"
+      android:background="@drawable/bg_panel"
+      android:elevation="@dimen/panel_elevation"
+      android:gravity="center_horizontal"
+      android:orientation="vertical"
+      android:paddingHorizontal="@dimen/panel_horizontal_padding"
+      android:paddingVertical="@dimen/panel_vertical_padding"
+      android:visibility="gone">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-black"
+        android:letterSpacing="0.05"
+        android:text="@string/game_over"
+        android:textColor="@color/panel_text"
+        android:textSize="@dimen/panel_title_text_size" />
+
+    <TextView
+        android:id="@+id/finalScoreText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/panel_score_margin_top"
+        android:fontFamily="sans-serif-black"
+        android:letterSpacing="0.04"
+        android:textColor="@color/panel_text"
+        android:textSize="@dimen/panel_score_text_size"
+        tools:text="0" />
+
+    <TextView
+        android:id="@+id/finalBestText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/panel_best_margin_top"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/panel_text_soft"
+        android:textSize="@dimen/panel_best_text_size" />
+
+    <!-- Score medal row, hidden until the score reaches the bronze tier. -->
+    <LinearLayout
+        android:id="@+id/medalRow"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/medal_row_margin_top"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+      <View
+          android:id="@+id/medalView"
+          android:layout_width="@dimen/medal_size"
+          android:layout_height="@dimen/medal_size"
+          android:layout_marginEnd="@dimen/medal_label_margin_end"
+          android:background="@drawable/bg_medal" />
+
+      <TextView
+          android:id="@+id/medalLabel"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:fontFamily="sans-serif-medium"
+          android:letterSpacing="0.03"
+          android:textColor="@color/panel_text_soft"
+          android:textSize="@dimen/panel_best_text_size"
+          tools:text="Gold medal" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/newBestBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/badge_top_margin"
+        android:background="@drawable/bg_badge"
+        android:elevation="@dimen/panel_elevation"
+        android:fontFamily="sans-serif-black"
+        android:letterSpacing="0.05"
+        android:paddingHorizontal="@dimen/badge_padding_horizontal"
+        android:paddingVertical="@dimen/badge_padding_vertical"
+        android:text="@string/new_best"
+        android:textColor="@color/badge_text"
+        android:textSize="@dimen/panel_best_text_size"
+        android:visibility="gone" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/restart_hint_top_margin"
+        android:fontFamily="sans-serif-condensed-medium"
+        android:letterSpacing="0.03"
+        android:text="@string/tap_to_continue"
+        android:textColor="@color/panel_text_soft"
+        android:textSize="@dimen/best_text_size" />
+
+    <Button
+        android:id="@+id/retryButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/retry_button_margin_top"
+        android:background="@drawable/bg_button"
+        android:fontFamily="sans-serif-black"
+        android:letterSpacing="0.04"
+        android:minHeight="@dimen/button_min_height"
+        android:minWidth="@dimen/button_min_width"
+        android:paddingHorizontal="@dimen/button_padding_horizontal"
+        android:paddingVertical="@dimen/button_padding_vertical"
+        android:text="@string/retry"
+        android:textColor="@drawable/bg_button_text"
+        android:textSize="@dimen/button_text_size" />
+  </LinearLayout>
+</FrameLayout>

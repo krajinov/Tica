@@ -4,6 +4,7 @@
 enum class GameState {
     Menu,
     Playing,
+    Dying,    // Bird is falling after a collision
     GameOver
 };
 
@@ -16,6 +17,7 @@ public:
 
     bool isMenu() const { return currentState_ == GameState::Menu; }
     bool isPlaying() const { return currentState_ == GameState::Playing; }
+    bool isDying() const { return currentState_ == GameState::Dying; }
     bool isGameOver() const { return currentState_ == GameState::GameOver; }
 
 private:
