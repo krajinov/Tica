@@ -6,6 +6,11 @@
   <dimen name="toast_top_margin">104dp</dimen>
   <dimen name="toast_text_size">20sp</dimen>
 
+  <!-- In-game best label (top-right corner) -->
+  <dimen name="hud_best_top_margin">24dp</dimen>
+  <dimen name="hud_best_margin_end">16dp</dimen>
+  <dimen name="hud_best_text_size">18sp</dimen>
+
   <!-- Menu -->
   <dimen name="title_text_size">60sp</dimen>
   <dimen name="best_text_size">22sp</dimen>
@@ -29,6 +34,11 @@
   <dimen name="badge_top_margin">12dp</dimen>
   <dimen name="badge_padding_horizontal">18dp</dimen>
   <dimen name="badge_padding_vertical">6dp</dimen>
+
+  <!-- Score medal row -->
+  <dimen name="medal_row_margin_top">12dp</dimen>
+  <dimen name="medal_size">44dp</dimen>
+  <dimen name="medal_label_margin_end">12dp</dimen>
 
   <!-- Game-over footer -->
   <dimen name="restart_hint_top_margin">20dp</dimen>

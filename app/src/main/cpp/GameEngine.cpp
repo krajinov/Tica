@@ -294,7 +294,10 @@ void GameEngine::render() {
         shaderNeedsNewProjectionMatrix_ = false;
     }
 
-    float hueShift = std::fmod(scoreManager_.getCurrentScore() * 0.0042f, 1.0f);
+    // Ping-pong sky lightening (0 -> 1 -> 0) so the color eases back instead
+    // of snapping when the raw fmod cycle wraps.
+    float cycle = std::fmod(scoreManager_.getCurrentScore() * 0.0042f, 2.0f);
+    float hueShift = cycle < 1.0f ? cycle : 2.0f - cycle;
     glClearColor(
         0.53f + (1.0f - 0.53f) * hueShift,
         0.81f + (1.0f - 0.81f) * hueShift,

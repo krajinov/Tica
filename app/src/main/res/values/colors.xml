@@ -18,6 +18,12 @@
   <!-- Semi-transparent scrim behind the game-over panel. -->
   <color name="scrim">#66000000</color>
 
+  <!-- Medal tiers (bronze 10 / silver 25 / gold 50 / platinum 100 gates). -->
+  <color name="medal_bronze">#FFCD7F32</color>
+  <color name="medal_silver">#FFBFC5CE</color>
+  <color name="medal_gold">#FFFFC107</color>
+  <color name="medal_platinum">#FFD6EAF0</color>
+
   <!-- Button -->
   <color name="button_bg">#FF6D4C41</color>
   <color name="button_bg_pressed">#FF5A3E34</color>

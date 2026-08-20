@@ -8,6 +8,10 @@
   <string name="retry">Retry</string>
   <string name="best_format">Best: %1$d</string>
   <string name="new_best">New best!</string>
+  <string name="medal_bronze">Bronze medal</string>
+  <string name="medal_silver">Silver medal</string>
+  <string name="medal_gold">Gold medal</string>
+  <string name="medal_platinum">Platinum medal</string>
   <string name="gates_format">%1$d gates!</string>
   <string name="on_fire">On fire! 🔥</string>
   <string name="unstoppable">Unstoppable! ⚡</string>

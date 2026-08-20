@@ -9,5 +9,9 @@
   <string name="retry">Pokušaj ponovno</string>
   <string name="best_format">Najbolji rezultat: %1$d</string>
   <string name="new_best">Novi rekord!</string>
+  <string name="medal_bronze">Brončana medalja</string>
+  <string name="medal_silver">Srebrna medalja</string>
+  <string name="medal_gold">Zlatna medalja</string>
+  <string name="medal_platinum">Platinasta medalja</string>
   <string name="gates_format">%1$d vratnica!</string>
 </resources>

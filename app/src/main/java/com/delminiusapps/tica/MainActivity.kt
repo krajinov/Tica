@@ -1,6 +1,8 @@
 package com.delminiusapps.tica
 
+import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
@@ -9,7 +11,9 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.animation.AnimationUtils
+import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.datastore.core.DataStore
@@ -77,12 +81,24 @@ class MainActivity : GameActivity() {
   private lateinit var finalBestTextView: TextView
   private lateinit var newBestBadge: View
   private lateinit var retryButton: View
+  private lateinit var bestHudTextView: TextView
+  private lateinit var medalRow: View
+  private lateinit var medalView: View
+  private lateinit var medalLabel: TextView
 
   // Tracked visibility state to keep layout passes to the absolute minimum.
   private var scoreVisible = false
   private var toastVisible = false
   private var panelVisible = false
   private var lastScore = -1
+
+  // Cached best score for the in-game HUD label (avoids a blocking DataStore
+  // read on every game start).
+  @Volatile
+  private var cachedBest = 0
+
+  // ValueAnimator for the game-over count-up; cancelled when the panel hides.
+  private var scoreCountAnimator: ValueAnimator? = null
 
   // Milestone messages for variety
   private val milestoneMessages = listOf(
@@ -92,6 +108,16 @@ class MainActivity : GameActivity() {
     "Incredible! 🌟",
     "Amazing! ✨",
     "Fantastic! 🎯"
+  )
+
+  // Medal tiers for the game-over panel (checked highest tier first).
+  private data class Medal(val minScore: Int, val labelRes: Int, val colorRes: Int)
+
+  private val medals = listOf(
+      Medal(100, R.string.medal_platinum, R.color.medal_platinum),
+      Medal(50, R.string.medal_gold, R.color.medal_gold),
+      Medal(25, R.string.medal_silver, R.color.medal_silver),
+      Medal(10, R.string.medal_bronze, R.color.medal_bronze)
   )
 
   private val hideToastRunnable = Runnable {
@@ -130,6 +156,10 @@ class MainActivity : GameActivity() {
     finalBestTextView = rootView.findViewById(R.id.finalBestText)
     newBestBadge = rootView.findViewById(R.id.newBestBadge)
     retryButton = rootView.findViewById(R.id.retryButton)
+    bestHudTextView = rootView.findViewById(R.id.bestHudText)
+    medalRow = rootView.findViewById(R.id.medalRow)
+    medalView = rootView.findViewById(R.id.medalView)
+    medalLabel = rootView.findViewById(R.id.medalLabel)
 
     // Retry button click listener
     retryButton.setOnClickListener {
@@ -166,6 +196,11 @@ class MainActivity : GameActivity() {
 
     // Kick off the pulse on the "tap to start" hint for the initial menu state.
     startPulseHint()
+
+    // Cache the best score for the in-game HUD without blocking the UI thread.
+    CoroutineScope(Dispatchers.Main).launch {
+      cachedBest = dataStore.data.map { it[HIGH_SCORE_KEY] ?: 0 }.first()
+    }
   }
 
   // ---- JNI surface implemented in C++ (JniBridge.cpp) ----
@@ -178,6 +213,13 @@ class MainActivity : GameActivity() {
         hideMenu()
         hidePanel()
         scoreVisible = true
+        // Show the persistent best label for this run (hidden for new players).
+        if (cachedBest > 0) {
+          bestHudTextView.text = getString(R.string.best_format, cachedBest)
+          setVisible(bestHudTextView, true)
+        } else {
+          setVisible(bestHudTextView, false)
+        }
       }
       scoreTextView.text = clamped.toString()
 
@@ -219,8 +261,9 @@ class MainActivity : GameActivity() {
 
       finalBestTextView.text = getString(R.string.best_format, maxOf(best, score))
 
-      // Hide score HUD and any lingering toast.
+      // Hide score HUD, best label and any lingering toast.
       setVisible(scoreTextView, false)
+      setVisible(bestHudTextView, false)
       scoreVisible = false
       toastTextView.removeCallbacks(hideToastRunnable)
       toastTextView.animate().cancel()
@@ -258,8 +301,24 @@ class MainActivity : GameActivity() {
         newBestBadge.visibility = View.GONE
       }
 
+      // Score medal (bronze 10 / silver 25 / gold 50 / platinum 100).
+      val medal = medals.firstOrNull { score >= it.minScore }
+      if (medal != null) {
+        medalLabel.text = getString(medal.labelRes)
+        medalView.backgroundTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(this, medal.colorRes))
+        setVisible(medalRow, true)
+      } else {
+        setVisible(medalRow, false)
+      }
+
       lastScore = -1
-      performHapticFeedbackSafely()
+      // New records get a celebratory long press; regular deaths a light tick.
+      if (newRecord) {
+        runCatching { rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+      } else {
+        performHapticFeedbackSafely()
+      }
     }
   }
 
@@ -276,6 +335,7 @@ class MainActivity : GameActivity() {
       hidePanel()
 
       setVisible(scoreTextView, false)
+      setVisible(bestHudTextView, false)
       scoreVisible = false
       toastTextView.removeCallbacks(hideToastRunnable)
       setVisible(toastTextView, false)
@@ -298,7 +358,13 @@ class MainActivity : GameActivity() {
       dataStore.edit { preferences ->
         preferences[HIGH_SCORE_KEY] = score
       }
+      cachedBest = maxOf(cachedBest, score)
     }
+  }
+
+  override fun onDestroy() {
+    scoreCountAnimator?.cancel()
+    super.onDestroy()
   }
 
   // ---- System UI ----
@@ -358,18 +424,26 @@ class MainActivity : GameActivity() {
   }
 
   /**
-   * Animates the final score from 0 to the target value over 800ms with a
-   * scale-in effect. Called when the game-over panel appears.
+   * Animates the final score with a scale-in while the number itself counts
+   * up from 0 to the target value (ease-out over 800ms).
    */
   private fun animateScoreCountUp(targetScore: Int) {
-    finalScoreTextView.text = "0"
+    scoreCountAnimator?.cancel()
     finalScoreTextView.clearAnimation()
     finalScoreTextView.startAnimation(
         AnimationUtils.loadAnimation(this, R.anim.score_count_up))
-    // Update text at the end of the animation
-    finalScoreTextView.postDelayed({
-      finalScoreTextView.text = targetScore.toString()
-    }, 800)
+    if (targetScore <= 0) {
+      finalScoreTextView.text = "0"
+      return
+    }
+    val animator = ValueAnimator.ofInt(0, targetScore)
+    animator.duration = 800L
+    animator.interpolator = DecelerateInterpolator(2f)
+    animator.addUpdateListener {
+      finalScoreTextView.text = it.animatedValue.toString()
+    }
+    animator.start()
+    scoreCountAnimator = animator
   }
 
   /**
@@ -389,6 +463,7 @@ class MainActivity : GameActivity() {
    * already hidden — the call is a no-op in that case.
    */
   private fun hidePanel() {
+    scoreCountAnimator?.cancel()
     if (scrim.visibility == View.VISIBLE) {
       scrim.animate().cancel()
       scrim.animate()
