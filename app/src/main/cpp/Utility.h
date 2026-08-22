@@ -1,5 +1,5 @@
-#ifndef ANDROIDGLINVESTIGATIONS_UTILITY_H
-#define ANDROIDGLINVESTIGATIONS_UTILITY_H
+#ifndef TICA_UTILITY_H
+#define TICA_UTILITY_H
 
 #include <cassert>
 
@@ -31,4 +31,4 @@ public:
     static float *buildIdentityMatrix(float *outMatrix);
 };
 
-#endif //ANDROIDGLINVESTIGATIONS_UTILITY_H
+#endif //TICA_UTILITY_H

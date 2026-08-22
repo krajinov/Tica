@@ -3,73 +3,79 @@
 #include "AndroidOut.h"
 #include "Utility.h"
 
+namespace {
+// RAII wrappers so AAsset and AImageDecoder are always released, even on error paths.
+struct AAssetDeleter {
+    void operator()(AAsset* asset) const { if (asset) AAsset_close(asset); }
+};
+
+struct AImageDecoderDeleter {
+    void operator()(AImageDecoder* decoder) const { if (decoder) AImageDecoder_delete(decoder); }
+};
+} // namespace
+
 std::shared_ptr<TextureAsset>
 TextureAsset::loadAsset(AAssetManager *assetManager, const std::string &assetPath) {
-    // Get the image from asset manager
-    auto pAndroidRobotPng = AAssetManager_open(
-            assetManager,
-            assetPath.c_str(),
-            AASSET_MODE_BUFFER);
+    // Open the asset; return nullptr if the file doesn't exist.
+    std::unique_ptr<AAsset, AAssetDeleter> asset(
+        AAssetManager_open(assetManager, assetPath.c_str(), AASSET_MODE_BUFFER));
+    if (!asset) {
+        aout << "TextureAsset: failed to open '" << assetPath << "'" << std::endl;
+        return nullptr;
+    }
 
-    // Make a decoder to turn it into a texture
-    AImageDecoder *pAndroidDecoder = nullptr;
-    auto result = AImageDecoder_createFromAAsset(pAndroidRobotPng, &pAndroidDecoder);
-    assert(result == ANDROID_IMAGE_DECODER_SUCCESS);
+    // Create an image decoder.
+    AImageDecoder *rawDecoder = nullptr;
+    auto result = AImageDecoder_createFromAAsset(asset.get(), &rawDecoder);
+    if (result != ANDROID_IMAGE_DECODER_SUCCESS) {
+        aout << "TextureAsset: failed to decode '" << assetPath << "'" << std::endl;
+        return nullptr;
+    }
+    std::unique_ptr<AImageDecoder, AImageDecoderDeleter> decoder(rawDecoder);
 
-    // make sure we get 8 bits per channel out. RGBA order.
-    AImageDecoder_setAndroidBitmapFormat(pAndroidDecoder, ANDROID_BITMAP_FORMAT_RGBA_8888);
+    // Decode as 8-bit RGBA.
+    AImageDecoder_setAndroidBitmapFormat(decoder.get(), ANDROID_BITMAP_FORMAT_RGBA_8888);
 
-    // Get the image header, to help set everything up
-    const AImageDecoderHeaderInfo *pAndroidHeader = nullptr;
-    pAndroidHeader = AImageDecoder_getHeaderInfo(pAndroidDecoder);
+    const AImageDecoderHeaderInfo *header = AImageDecoder_getHeaderInfo(decoder.get());
+    auto width  = AImageDecoderHeaderInfo_getWidth(header);
+    auto height = AImageDecoderHeaderInfo_getHeight(header);
+    auto stride = AImageDecoder_getMinimumStride(decoder.get());
 
-    // important metrics for sending to GL
-    auto width = AImageDecoderHeaderInfo_getWidth(pAndroidHeader);
-    auto height = AImageDecoderHeaderInfo_getHeight(pAndroidHeader);
-    auto stride = AImageDecoder_getMinimumStride(pAndroidDecoder);
-
-    // Get the bitmap data of the image
-    auto upAndroidImageData = std::make_unique<std::vector<uint8_t>>(height * stride);
+    auto pixelData = std::make_unique<std::vector<uint8_t>>(height * stride);
     auto decodeResult = AImageDecoder_decodeImage(
-            pAndroidDecoder,
-            upAndroidImageData->data(),
-            stride,
-            upAndroidImageData->size());
-    assert(decodeResult == ANDROID_IMAGE_DECODER_SUCCESS);
+            decoder.get(), pixelData->data(), stride, pixelData->size());
+    if (decodeResult != ANDROID_IMAGE_DECODER_SUCCESS) {
+        aout << "TextureAsset: decode failed for '" << assetPath << "'" << std::endl;
+        return nullptr;
+    }
+    // decoder and asset are released automatically here.
 
-    // Get an opengl texture
+    // Create an OpenGL texture.
     GLuint textureId;
     glGenTextures(1, &textureId);
     glBindTexture(GL_TEXTURE_2D, textureId);
 
-    // Clamp to the edge, you'll get odd results alpha blending if you don't
+    // Clamp to edge — required for correct alpha blending at sprite borders.
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    // Bilinear filtering only; 2D sprites don't need mipmaps.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-    // Load the texture into VRAM
+    // Upload pixel data.
     glTexImage2D(
-            GL_TEXTURE_2D, // target
-            0, // mip level
-            GL_RGBA, // internal format, often advisable to use BGR
-            width, // width of the texture
-            height, // height of the texture
-            0, // border (always 0)
-            GL_RGBA, // format
+            GL_TEXTURE_2D,    // target
+            0,                // mip level
+            GL_RGBA,          // internal format
+            width,            // width
+            height,           // height
+            0,                // border (always 0)
+            GL_RGBA,          // format
             GL_UNSIGNED_BYTE, // type
-            upAndroidImageData->data() // Data to upload
+            pixelData->data() // data
     );
 
-    // generate mip levels. Not really needed for 2D, but good to do
-    glGenerateMipmap(GL_TEXTURE_2D);
-
-    // cleanup helpers
-    AImageDecoder_delete(pAndroidDecoder);
-    AAsset_close(pAndroidRobotPng);
-
-    // Create a shared pointer so it can be cleaned up easily/automatically
     return std::shared_ptr<TextureAsset>(new TextureAsset(textureId));
 }
 

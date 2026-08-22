@@ -1,16 +1,14 @@
 #include "Shader.h"
 
 #include "AndroidOut.h"
-#include "Model.h"
 #include "Utility.h"
 
-Shader *Shader::loadShader(
+std::unique_ptr<Shader> Shader::loadShader(
         const std::string &vertexSource,
         const std::string &fragmentSource,
         const std::string &positionAttributeName,
         const std::string &uvAttributeName,
         const std::string &projectionMatrixUniformName) {
-    Shader *shader = nullptr;
 
     GLuint vertexShader = loadShader(GL_VERTEX_SHADER, vertexSource);
     if (!vertexShader) {
@@ -24,6 +22,7 @@ Shader *Shader::loadShader(
     }
 
     GLuint program = glCreateProgram();
+    std::unique_ptr<Shader> shader;
     if (program) {
         glAttachShader(program, vertexShader);
         glAttachShader(program, fragmentShader);
@@ -58,11 +57,11 @@ Shader *Shader::loadShader(
                 && uvAttribute != -1
                 && projectionMatrixUniform != -1) {
 
-                shader = new Shader(
+                shader.reset(new Shader(
                         program,
                         positionAttribute,
                         uvAttribute,
-                        projectionMatrixUniform);
+                        projectionMatrixUniform));
             } else {
                 glDeleteProgram(program);
             }
@@ -109,44 +108,6 @@ GLuint Shader::loadShader(GLenum shaderType, const std::string &shaderSource) {
 
 void Shader::activate() const {
     glUseProgram(program_);
-}
-
-void Shader::deactivate() const {
-    glUseProgram(0);
-}
-
-void Shader::drawModel(const Model &model) const {
-    // The position attribute is 3 floats
-    glVertexAttribPointer(
-            position_, // attrib
-            3, // elements
-            GL_FLOAT, // of type float
-            GL_FALSE, // don't normalize
-            sizeof(Vertex), // stride is Vertex bytes
-            model.getVertexData() // pull from the start of the vertex data
-    );
-    glEnableVertexAttribArray(position_);
-
-    // The uv attribute is 2 floats
-    glVertexAttribPointer(
-            uv_, // attrib
-            2, // elements
-            GL_FLOAT, // of type float
-            GL_FALSE, // don't normalize
-            sizeof(Vertex), // stride is Vertex bytes
-            ((uint8_t *) model.getVertexData()) + sizeof(Vector3) // offset Vector3 from the start
-    );
-    glEnableVertexAttribArray(uv_);
-
-    // Setup the texture
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, model.getTexture().getTextureID());
-
-    // Draw as indexed triangles
-    glDrawElements(GL_TRIANGLES, model.getIndexCount(), GL_UNSIGNED_SHORT, model.getIndexData());
-
-    glDisableVertexAttribArray(uv_);
-    glDisableVertexAttribArray(position_);
 }
 
 void Shader::setProjectionMatrix(float *projectionMatrix) const {

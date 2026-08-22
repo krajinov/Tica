@@ -3,19 +3,54 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+// A unit quad centered at origin: position (xyz) + UV (uv), interleaved.
+constexpr float kQuadVertices[] = {
+    // x     y     z     u     v
+     0.5f,  0.5f, 0.0f, 0.0f, 0.0f,  // Top Right
+    -0.5f,  0.5f, 0.0f, 1.0f, 0.0f,  // Top Left
+    -0.5f, -0.5f, 0.0f, 1.0f, 1.0f,  // Bottom Left
+     0.5f, -0.5f, 0.0f, 0.0f, 1.0f   // Bottom Right
+};
+
+constexpr uint16_t kQuadIndices[] = { 0, 1, 2, 0, 2, 3 };
+} // namespace
+
 SpriteRenderer::SpriteRenderer(std::shared_ptr<Shader> shader)
     : shader_(shader) {
-    
-    // Size 1x1 centered at (0,0)
-    quadVertices_ = {
-        Vertex(Vector3{ 0.5f,  0.5f, 0.0f}, Vector2{0.0f, 0.0f}), // Top Right
-        Vertex(Vector3{-0.5f,  0.5f, 0.0f}, Vector2{1.0f, 0.0f}), // Top Left
-        Vertex(Vector3{-0.5f, -0.5f, 0.0f}, Vector2{1.0f, 1.0f}), // Bottom Left
-        Vertex(Vector3{ 0.5f, -0.5f, 0.0f}, Vector2{0.0f, 1.0f})  // Bottom Right
-    };
-    quadIndices_ = {
-        0, 1, 2, 0, 2, 3
-    };
+    // Create VAO + VBO + EBO once; the unit quad never changes.
+    glGenVertexArrays(1, &vao_);
+    glGenBuffers(1, &vbo_);
+    glGenBuffers(1, &ebo_);
+
+    glBindVertexArray(vao_);
+
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kQuadVertices), kQuadVertices, GL_STATIC_DRAW);
+
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo_);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(kQuadIndices), kQuadIndices, GL_STATIC_DRAW);
+
+    constexpr GLsizei stride = 5 * sizeof(float);
+
+    // Position attribute (location matches shader's inPosition).
+    GLint posLoc = shader_->getPositionAttrib();
+    glEnableVertexAttribArray(posLoc);
+    glVertexAttribPointer(posLoc, 3, GL_FLOAT, GL_FALSE, stride, nullptr);
+
+    // UV attribute (location matches shader's inUV).
+    GLint uvLoc = shader_->getUvAttrib();
+    glEnableVertexAttribArray(uvLoc);
+    glVertexAttribPointer(uvLoc, 2, GL_FLOAT, GL_FALSE, stride,
+                          reinterpret_cast<void*>(3 * sizeof(float)));
+
+    glBindVertexArray(0);
+}
+
+SpriteRenderer::~SpriteRenderer() {
+    if (ebo_) glDeleteBuffers(1, &ebo_);
+    if (vbo_) glDeleteBuffers(1, &vbo_);
+    if (vao_) glDeleteVertexArrays(1, &vao_);
 }
 
 void SpriteRenderer::setRotation(float radians) {
@@ -49,8 +84,6 @@ void SpriteRenderer::drawSprite(const std::shared_ptr<TextureAsset>& texture,
     // Column-major model matrix: T * R * S, so rotation happens around the
     // sprite center at (posX, posY). scaleX_ mirrors the sprite horizontally
     // when negative (e.g., bird facing right from left side of screen).
-    // NOTE: scaleX_ must scale BOTH basis terms of the rotated X axis, otherwise
-    // mirroring + rotation produces a shear that flattens the sprite at ±45°.
     const float cosR = std::cos(rotation_);
     const float sinR = std::sin(rotation_);
     float modelMatrix[16] = {
@@ -66,36 +99,15 @@ void SpriteRenderer::drawSprite(const std::shared_ptr<TextureAsset>& texture,
 
     shader_->setProjectionMatrix(mvpMatrix);
 
-    // Setup attributes
-    GLint posAttrib = shader_->getPositionAttrib();
-    glVertexAttribPointer(
-        posAttrib,
-        3,
-        GL_FLOAT,
-        GL_FALSE,
-        sizeof(Vertex),
-        quadVertices_.data()
-    );
-    glEnableVertexAttribArray(posAttrib);
+    // Bind the pre-uploaded quad geometry.
+    glBindVertexArray(vao_);
 
-    GLint uvAttrib = shader_->getUvAttrib();
-    glVertexAttribPointer(
-        uvAttrib,
-        2,
-        GL_FLOAT,
-        GL_FALSE,
-        sizeof(Vertex),
-        ((uint8_t*)quadVertices_.data()) + sizeof(Vector3)
-    );
-    glEnableVertexAttribArray(uvAttrib);
-
-    // Texture binding
+    // Bind texture.
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture->getTextureID());
 
-    // Draw
-    glDrawElements(GL_TRIANGLES, quadIndices_.size(), GL_UNSIGNED_SHORT, quadIndices_.data());
+    // Draw 6 indices (2 triangles).
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
 
-    glDisableVertexAttribArray(uvAttrib);
-    glDisableVertexAttribArray(posAttrib);
+    glBindVertexArray(0);
 }

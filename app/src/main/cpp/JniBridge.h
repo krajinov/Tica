@@ -9,7 +9,7 @@ public:
     static void saveHighScore(android_app* app, int score);
     static void updateScoreUI(android_app* app, int score);
     static void showMessageUI(android_app* app, const char* message);
-    static void showMilestoneUI(android_app* app, const char* message);
+    static void showMilestoneUI(android_app* app, int gates);
     static void showGameOverUI(android_app* app, int score, int best, bool newRecord);
     static void showMenuUI(android_app* app, int best);
 
